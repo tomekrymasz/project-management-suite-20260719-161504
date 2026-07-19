@@ -1,0 +1,46 @@
+name: Enterprise Core CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v4
+
+      - name: Initialize Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-size: 20
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: saas-project-management/package-lock.json
+
+      - name: Install Monorepo Dependencies
+        run: |
+          cd saas-project-management
+          npm ci
+
+      - name: Verify Typescript Definitions
+        run: |
+          cd saas-project-management
+          npm run db:generate
+          npx tsc --noEmit
+
+      - name: Run Linters & Security Scan
+        run: |
+          cd saas-project-management
+          npm run lint
+
+      - name: Validate Production Build Compilation
+        run: |
+          cd saas-project-management
+          npm run build
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/test?schema=public"
+          JWT_SECRET: "ci-validation-dummy-secret-configured-for-compiling-stage"
